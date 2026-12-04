@@ -74,3 +74,9 @@ Entries marked *(sim finding)* record something we learned by reading or running
 - **Decision:** "Red hosts at end", "red privileged at end" and "OpSrv lost" come from CybORG's **true** state (`AbstractDefenderEnv.red_footprint`). The agent never sees this.
 - **Reason:** These are operational metrics: did we lose the server? They don't depend on Blue's partial view.
 - **Effect:** User0 is always counted, because it's red's foothold.
+
+### D12. Tuned settings for the final experiments: α = 0.05, final ε = 0.05, 5000 episodes
+- **Decision:** Use these for the generalisation study and metrics, passed as flags. `config.py` keeps the D7 defaults so the checkpoint sample run still reproduces.
+- **Reason:** Best of 24 settings over 10 seeds on tuning seed 200 (`results/sample_final/tuning.csv`); all 10 seeds scored above −20, against 6/10 for the D7 settings.
+- **Alternatives:** Several settings were close (e.g. α = 0.1, ε = 0.15, 2000 episodes). Exponential ε decay and decaying α were not tried.
+- **Effect:** Tuned on B_line only, so Meander results may be under-tuned. State and action design unchanged.

@@ -124,6 +124,10 @@ states the property it checks. Summary:
 Tests 1, 6 and 16 are the core evidence for the checkpoint: the update rule is mathematically right, the agent
 converges to a known optimum when one exists, and evaluation runs the learned policy without exploring or learning.
 
+## Final experiments
+
+Tuned results, generalisation to Meander and operational metrics: [docs/ANALYSIS.md](docs/ANALYSIS.md).
+
 ## Repository layout
 
 ```
