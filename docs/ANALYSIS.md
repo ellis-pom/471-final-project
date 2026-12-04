@@ -54,7 +54,7 @@ The Q-agent restores less than RestoreOnly but leaves red holding more hosts. It
 reflects how the reward weighs Restore cost against footholds, not stronger containment.
 
 ## Limitations
-- One episode length (30). Longer episodes were not tested.
+- Tuning used 30-step episodes only; 50- and 100-step runs reuse those settings.
 - Tuning used B_line only; Meander training was not tuned separately.
 - One evaluation seed (50 episodes) for reporting. It was also used to inspect the checkpoint settings,
   though not to choose the tuned ones.
@@ -67,3 +67,19 @@ python scripts/tune.py
 python scripts/generalize.py --episodes 5000 --alpha 0.05 --eps-end 0.05
 python scripts/metrics.py
 ```
+
+## 5. Episode length (50 and 100 steps)
+Same tuned settings, 10 seeds per attacker, evaluation seed 100 (`generalization_{50,100}steps.csv`,
+`metrics_{50,100}steps.csv`). Mean return, server-lost rate in brackets.
+
+| Defender, tested against | 30 steps | 50 steps | 100 steps |
+|---|---|---|---|
+| Q (B_line), B_line | −13.3 (0%) | −25.7 (0%) | −53.7 (0%) |
+| RestoreOnly, B_line | −15.9 (0%) | −26.6 (0%) | −53.5 (0%) |
+| Q (B_line), Meander | −27.8 (23%) | −222.3 (82%) | −767.3 (80%) |
+| Random, Meander | −28.3 (14%) | −90.2 (46%) | −193.5 (56%) |
+| Q (Meander), B_line | −52.8 (20%) | −29.7 (0%) | −53.7 (0%) |
+| Unvisited share, B_line agent vs Meander | 45% | 64% | 69% |
+
+The transfer failure grows with episode length; the advantage over RestoreOnly on the training
+attacker shrinks to a tie at 100 steps; Meander-trained agents transfer to B_line at 50 and 100 steps.

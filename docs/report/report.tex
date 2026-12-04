@@ -1,0 +1,253 @@
+% CS471 final technical report. Compile with: pdflatex report.tex (twice), or upload this folder to Overleaf.
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\setlist{nosep,leftmargin=*}
+\captionsetup{font=small,labelfont=bf}
+\setlength{\parskip}{3pt}
+
+\title{Defending a Simulated Network with Tabular Q-Learning:\\Performance and Generalization in CybORG CAGE~2}
+\author{Ellis Pomales III \and William Kim \and Brendan Gibbons\\[2pt]
+\small CS471 Artificial Intelligence --- Final Capstone Report\\
+\small Repository: \url{https://github.com/ellis-pom/471-final-project}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+\vspace{-1.5em}
+
+\section{Operational Problem and Objectives}
+A Blue defender must protect an enterprise network of User, Enterprise and Operational subnets
+from an automated Red attacker whose goal is to gain privileged access to the Operational Server
+and disrupt it. Blue sees only a partial, noisy summary of each host: benign ``green'' users trigger
+false alarms, and privilege escalation is invisible unless Blue analyses the host. Every defensive
+action has a cost, and restoring a host takes it offline.
+
+We use the CybORG CAGE Challenge~2 simulator unchanged. Our work is the state abstraction, the
+wrapper, the learning agent, the baselines and the experiments. Our objectives were:
+\begin{enumerate}
+  \item Implement a tabular Q-learning defender on our approved 18-state, 11-action design.
+  \item Compare it fairly against simple baseline defenders using cumulative reward and operational metrics.
+  \item Test whether a policy learned against one attacker generalizes to an attacker it never saw.
+\end{enumerate}
+
+\section{Algorithm and Implementation}
+\paragraph{Q-learning.} The agent keeps a table $Q(s,a)$ and, after every step, applies the
+off-policy temporal-difference update
+\begin{equation}
+  Q(s,a) \leftarrow Q(s,a) + \alpha\big[\,r + \gamma \max_{a'} Q(s',a') - Q(s,a)\,\big].
+\end{equation}
+The target uses the best next action regardless of the action actually taken, so the agent learns the
+greedy policy while behaving $\varepsilon$-greedily. $\varepsilon$ falls linearly from 1.0 to a floor
+over the first 80\% of training. We use $\gamma=0.95$, an effective horizon of about 20 steps, roughly
+the time the direct attacker needs to reach the server. The table starts at zero; because every
+reward is $\le 0$, untried actions look attractive, which acts as optimistic initialization.
+CybORG never ends an episode, so we stop at a fixed number of steps and still bootstrap on the
+final step, since a time limit is not a true terminal state (Pardo et al., 2018).
+
+\paragraph{State abstraction (18 states).} A host is \emph{flagged} if its observed Activity is not
+None or its Compromised status is not No. The state is the number of flagged User hosts (0, 1, 2+)
+$\times$ flagged Enterprise hosts (0, 1, 2+) $\times$ whether the Operational Server is flagged
+(no, yes), encoded as one index 0--17.
+
+\paragraph{Actions (11).} Sleep, Monitor, and Analyse, Remove or Restore applied to the User,
+Enterprise or Operational subnet. A subnet action targets the subnet's \emph{most suspicious host}:
+ranked by compromise level, then activity, then a fixed order.
+
+\paragraph{Reward.} The CAGE~2 default, unchanged: per step, $-0.1$ for each User host and $-1$
+for each Enterprise host or Operational Server where Red has privileged access, $-10$ when Red
+impacts the server, and $-1$ per Restore.
+
+\paragraph{Implementation.} Python~3.9 with pinned dependencies and CybORG as a pinned git
+submodule. Pure functions (\texttt{abstraction.py}, \texttt{actions.py}) handle the abstraction;
+\texttt{env\_wrapper.py} is the only module that touches the simulator; \texttt{q\_agent.py} knows
+nothing about networks, which let us test it on a toy problem with a known answer. We found that
+CybORG runs Monitor automatically every step, so our Monitor action is functionally identical to
+Sleep. We kept it to preserve the approved design, and it became a useful check on estimation noise
+(Section~4.3).
+
+\section{Experimental Design and Baselines}
+\paragraph{Attackers.} \emph{B\_line} heads directly for the Operational Server; \emph{Meander}
+spreads through every host first.
+
+\paragraph{Baselines.} All three see the same 18 states as the agent, so differences come from the
+policy, not from extra information.
+\emph{Sleep} never acts (lower bound). \emph{Random} picks uniformly from the 11 actions (no learning).
+\emph{RestoreOnly} restores the most critical flagged subnet (Operational, then Enterprise, then User):
+a plausible human rule, not a straw man.
+
+\paragraph{Protocol.} Training seeds are 0--9. Hyperparameters were tuned on evaluation seed 200;
+all reported results use seed 100, so the tuned settings were not chosen on the numbers we report.
+Evaluation is greedy ($\varepsilon=0$) with learning switched off, 50 episodes per agent, and every
+agent faces the same seeded environment. The code asserts that the Q-table is unchanged after evaluation.
+Tuning searched $\alpha\in\{0.02,0.05,0.1,0.2\}$, final $\varepsilon\in\{0.05,0.15\}$ and
+$\{500,2000,5000\}$ training episodes, 10 seeds each, against B\_line. Episodes are 30 steps unless stated.
+
+\paragraph{Metrics.} Mean cumulative reward (return) per episode, its spread across training seeds,
+Restores per episode (disruption cost), and two ground-truth measures read from the simulator at
+the final step but never shown to the agent: hosts where Red holds privileged access, and the rate at
+which Red holds the Operational Server (``server lost'').
+
+\paragraph{Correctness tests.} 28 automated tests, including a hand-computed Q-update; a 4-state
+toy problem where the agent recovers the known optimal policy and $Q^*$ within 0.05 for three seeds;
+a check that evaluation never modifies the Q-table; seeded reproducibility; and tests of the
+experiment scripts. A fresh clone from GitHub, set up only from the README, reproduced the committed
+Q-table byte for byte.
+
+\section{Results and Analysis}
+\subsection{Checkpoint settings were unreliable}
+With the checkpoint settings ($\alpha=0.1$, 500 episodes), 10 training seeds gave a median return of
+$-16.5$ but a mean of $-43.3$ (standard deviation 55.6 across seeds); one seed scored $-204.0$ and lost
+the server in 92\% of episodes. Its Q-values for competing actions differed by at most 0.08, so noise
+decided its policy. Figure~\ref{fig:conv} shows why training curves alone are misleading: all seeds
+appear to improve together, but the curves include exploration and hide the failing greedy policy.
+
+\begin{figure}[ht]
+  \centering
+  \IfFileExists{figures/convergence_500ep.png}{%
+    \includegraphics[width=0.62\linewidth]{figures/convergence_500ep.png}}{%
+    \fbox{\parbox{0.6\linewidth}{\centering\vspace{2em}Upload \texttt{figures/convergence\_500ep.png}\vspace{2em}}}}
+  \caption{Training return (25-episode moving average) for 10 seeds at checkpoint settings, against B\_line.
+  Horizontal lines are the baselines' evaluation returns. The seed that fails at evaluation is not visible here.}
+  \label{fig:conv}
+\end{figure}
+
+\subsection{Tuning}
+More training removed most failures. The best setting, $\alpha=0.05$, final $\varepsilon=0.05$,
+5000 episodes, scored a median of $-13.3$ with all 10 seeds above $-20$ (worst $-13.5$), against 6
+of 10 at checkpoint settings. Several settings were close, and the best of 24 is optimistically
+selected, which is why we report on a separate seed below.
+
+\subsection{Performance against baselines and generalization}
+\begin{table}[ht]
+\centering\small
+\caption{Greedy evaluation, seed 100, 30-step episodes, tuned settings. Q rows average 10 training seeds.
+Return is mean cumulative reward (higher is better); ``lost'' is the share of episodes ending with Red
+privileged on the Operational Server.}
+\label{tab:main}
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{Tested against B\_line} & \multicolumn{3}{c}{Tested against Meander} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Defender & Return & Lost & Restores & Return & Lost & Restores \\
+\midrule
+Q trained on B\_line   & $\mathbf{-13.3}$ & 0\%  & 9.4  & $-27.8$ & 23\% & 2.6 \\
+Q trained on Meander   & $-52.8$ & 20\% & 10.3 & $\mathbf{-14.8}$ & 1\%  & 9.2 \\
+RestoreOnly            & $-15.9$ & 0\%  & 14.8 & $-17.6$ & 0\%  & 16.8 \\
+Random                 & $-59.3$ & 64\% & 8.2  & $-28.3$ & 14\% & 8.2 \\
+Sleep                  & $-217.1$ & 100\% & 0.0 & $-39.9$ & 36\% & 0.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{On the attacker it trained on, the agent beats every baseline by return.} Against B\_line,
+the B\_line-trained agent scores $-13.3$ against RestoreOnly's $-15.9$, while restoring 36\% less
+often. All 10 seeds scored between $-11.7$ and $-13.9$. The same holds for Meander ($-14.8$ against $-17.6$).
+
+\textbf{It does not generalize.} Against Meander, the B\_line-trained agent ($-27.8$) is no better
+than Random ($-28.3$) and loses the server more often (23\% against 14\%). It spends 45\% of its steps
+in states it never visited in training: Meander compromises two or more User hosts, which B\_line never
+does. In an unvisited state the Q-row is all zeros and the agent picks action 0, Sleep. In one traced
+episode, the agent reached such a state at step 10 and slept for the remaining 21 steps while Red
+took and impacted the server. The reverse transfer is better on average (median $-15.6$) but unreliable:
+some Meander-trained seeds collapse against B\_line even though they had visited every state, so
+coverage alone does not guarantee a good policy.
+
+\textbf{Return hides a containment trade-off.} The B\_line-trained agent ends episodes with Red
+privileged on 1.4 hosts on average, against 1.1 for RestoreOnly (both include Red's starting foothold).
+It earns its higher return by tolerating cheap User-host footholds ($-0.1$ per step) instead of paying
+for repeated Restores ($-1$ each). A traced episode shows the result: a stable loop of Remove and Restore
+on the Enterprise subnet that keeps Red away from the server without ever evicting it.
+
+\subsection{Episode length}
+We repeated the generalization study with 50- and 100-step episodes (same tuned settings, 10 seeds
+per attacker, evaluation seed 100). Returns grow with episode length, so compare rows within a column.
+
+\begin{table}[ht]
+\centering\small
+\caption{Mean return by episode length (server-lost rate in brackets). ``Unvisited'' is the share of the
+B\_line-trained agent's steps against Meander spent in states never seen in training.}
+\label{tab:length}
+\begin{tabular}{lrrr}
+\toprule
+Defender, tested against & 30 steps & 50 steps & 100 steps \\
+\midrule
+Q (B\_line), B\_line      & $-13.3$ (0\%)  & $-25.7$ (0\%)  & $-53.7$ (0\%) \\
+RestoreOnly, B\_line      & $-15.9$ (0\%)  & $-26.6$ (0\%)  & $-53.5$ (0\%) \\
+\midrule
+Q (B\_line), Meander      & $-27.8$ (23\%) & $-222.3$ (82\%) & $-767.3$ (80\%) \\
+Random, Meander           & $-28.3$ (14\%) & $-90.2$ (46\%)  & $-193.5$ (56\%) \\
+Q (Meander), B\_line      & $-52.8$ (20\%) & $-29.7$ (0\%)   & $-53.7$ (0\%) \\
+\midrule
+Unvisited share           & 45\% & 64\% & 69\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{The failure grows with time.} Against Meander, the B\_line-trained agent goes from roughly Random
+at 30 steps to $2.5\times$ worse than Random at 50 steps and $4\times$ worse at 100, losing the server in
+about 80\% of episodes. Longer episodes give Meander time to reach more states the agent never saw, where it
+sleeps. One of the 10 seeds was the exception at 100 steps ($-54.8$).
+\textbf{The advantage over RestoreOnly shrinks.} On its own attacker the agent edges out RestoreOnly at
+50 steps ($-25.7$ against $-26.6$) and ties it at 100 ($-53.7$ against $-53.5$).
+\textbf{Meander training transfers.} At 50 and 100 steps, Meander-trained agents defend against B\_line as
+well as B\_line-trained ones, with no server losses, consistent with Meander covering every state.
+
+\subsection{Did the results match our expectations?}
+\begin{itemize}
+  \item \emph{More training would make the agent reliable} (checkpoint report): \textbf{supported.}
+  Failures dropped from 4 of 10 seeds to none at 5000 episodes.
+  \item \emph{The agent would learn $Q(\text{Sleep})\approx Q(\text{Monitor})$}, since they are the same
+  action (design log D4): \textbf{only roughly.} The two estimates still differ by a median of 0.15 and up to
+  1.7. This is a direct measure of estimation noise, and it is comparable to the median gap of 0.41
+  between the best and second-best actions, so many individual choices are not statistically clear.
+  \item \emph{Analyse would have little value}, since it cannot change the abstract state (D5):
+  \textbf{not supported.} Analyse is the greedy action in 11--21\% of visited states, probably because it
+  changes which host later actions target.
+  \item \emph{Unvisited states would hurt generalization} (D9): \textbf{supported}, and the main failure mode.
+\end{itemize}
+
+\section{Limitations and Tactical Implications}
+\paragraph{Limitations.}
+\begin{itemize}
+  \item \textbf{The state is not Markov.} Counting flagged hosts hides which hosts and how badly they are
+  compromised, so different situations look identical. Q-learning's convergence guarantee does not apply,
+  and $\alpha$ is constant; we report measured behaviour, not convergence to an optimum.
+  \item \textbf{Unvisited states default to Sleep}, the most dangerous possible fallback.
+  \item Tuning used B\_line only, so Meander results may be under-tuned.
+  \item Results come from one evaluation seed (50 episodes), without significance tests. Seed 100 was also
+  used to inspect the checkpoint run, though not to choose the tuned settings.
+  \item One simulator and scenario; results do not show real-network performance.
+\end{itemize}
+
+\paragraph{Tactical implications.}
+\begin{itemize}
+  \item \textbf{A learned defender is only as good as the adversaries it trained against.} Deployed against
+  unfamiliar behaviour, ours did no better than random action in short episodes and far worse in long ones. Train against a mix of attackers and test
+  against held-out ones before trusting a policy.
+  \item \textbf{Design the fallback.} An unfamiliar situation should trigger a safe rule or alert an
+  operator, never silence. A simple fix to test next is to fall back to RestoreOnly in unvisited states.
+  \item \textbf{The reward defines the mission.} Our agent saves disruption by tolerating footholds. If any
+  persistence is unacceptable, the reward must say so; otherwise the agent will optimize around it.
+  \item \textbf{Simple rules remain strong baselines.} RestoreOnly never lost the server against either
+  attacker; a learned policy should be adopted only where it clearly beats such a rule.
+\end{itemize}
+
+\section*{Reproducibility, Contributions and AI Use}
+\small
+Setup, commands and the test table are in the repository README; the result tables are in
+\texttt{results/sample\_final/}. All runs are deterministic for a given seed. The three team members
+contributed equally to this report. Final-phase tasks were led by: Ellis Pomales III (multi-seed runs;
+50- and 100-step episodes), William Kim (hyperparameter tuning; final analysis; tests for the experiment
+scripts), and Brendan Gibbons (generalization study; operational metrics; fresh-clone reproducibility
+check). Implementation and drafting used Claude Code, an AI coding assistant, with instructor approval
+for its use in writing this report.
+
+\end{document}

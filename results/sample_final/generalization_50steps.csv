@@ -1,0 +1,47 @@
+agent,train_seed,eval_red,mean_return,opserver_lost_rate,unvisited_share
+Q (bline),0,bline,-22.862,0.0,0.0
+Q (bline),0,meander,-211.67600000000002,0.8,0.6004
+Q (bline),1,bline,-25.092,0.0,0.0
+Q (bline),1,meander,-180.196,0.66,0.4732
+Q (bline),2,bline,-22.548000000000002,0.0,0.0
+Q (bline),2,meander,-259.844,0.98,0.7744
+Q (bline),3,bline,-27.932,0.0,0.0
+Q (bline),3,meander,-217.90800000000002,0.74,0.58
+Q (bline),4,bline,-26.484000000000005,0.0,0.0
+Q (bline),4,meander,-263.80600000000004,0.98,0.774
+Q (bline),5,bline,-20.276,0.0,0.0
+Q (bline),5,meander,-176.53199999999998,0.64,0.5168
+Q (bline),6,bline,-23.864000000000004,0.0,0.0
+Q (bline),6,meander,-212.80999999999997,0.82,0.6096
+Q (bline),7,bline,-46.00600000000002,0.0,0.0
+Q (bline),7,meander,-273.948,1.0,0.7496
+Q (bline),8,bline,-21.852000000000004,0.0,0.0
+Q (bline),8,meander,-255.59400000000005,0.96,0.784
+Q (bline),9,bline,-20.276,0.0,0.0
+Q (bline),9,meander,-170.41199999999998,0.64,0.5156
+Q (meander),0,bline,-27.87600000000002,0.0,0.0
+Q (meander),0,meander,-25.26000000000001,0.0,0.0
+Q (meander),1,bline,-27.722000000000016,0.0,0.0
+Q (meander),1,meander,-26.414,0.0,0.0
+Q (meander),2,bline,-23.864000000000004,0.0,0.0
+Q (meander),2,meander,-24.916000000000004,0.04,0.0
+Q (meander),3,bline,-27.87600000000002,0.0,0.0
+Q (meander),3,meander,-25.26000000000001,0.0,0.0
+Q (meander),4,bline,-27.87600000000002,0.0,0.0
+Q (meander),4,meander,-26.683999999999997,0.0,0.0
+Q (meander),5,bline,-23.546000000000003,0.0,0.0
+Q (meander),5,meander,-28.84,0.04,0.0
+Q (meander),6,bline,-27.76400000000002,0.0,0.0
+Q (meander),6,meander,-26.618,0.0,0.0
+Q (meander),7,bline,-27.76400000000002,0.0,0.0
+Q (meander),7,meander,-26.618,0.0,0.0
+Q (meander),8,bline,-54.812000000000026,0.04,0.0
+Q (meander),8,meander,-31.017999999999983,0.0,0.0
+Q (meander),9,bline,-27.80200000000002,0.0,0.0
+Q (meander),9,meander,-25.570000000000004,0.0,0.0
+Random,,bline,-103.772,0.62,
+Sleep,,bline,-479.12200000000024,1.0,
+RestoreOnly,,bline,-26.584000000000014,0.0,
+Random,,meander,-90.228,0.46,
+Sleep,,meander,-273.68600000000004,0.96,
+RestoreOnly,,meander,-28.23800000000001,0.0,
