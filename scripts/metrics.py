@@ -24,13 +24,13 @@ KEYS = ["return", "restores", "red_hosts_end", "red_privileged_end", "opserver_l
 
 
 def measure(job):
-    name, source, red = job
+    name, source, red, steps = job
     if name.startswith("Q"):
         policy = GreedyQ(QLearningAgent.load(source))
     else:
         policy = {"Random": lambda: RandomAgent(seed=config.EVAL_SEED),
                   "Sleep": SleepAgent, "RestoreOnly": RestoreOnlyAgent}[name]()
-    env = AbstractDefenderEnv(red=red, max_steps=config.MAX_STEPS, seed=config.EVAL_SEED)
+    env = AbstractDefenderEnv(red=red, max_steps=steps, seed=config.EVAL_SEED)
     res = [run_episode(env, policy) for _ in range(config.EVAL_EPISODES)]
     return name, red, [float(np.mean([r[k] for r in res])) for k in KEYS]
 
@@ -38,6 +38,7 @@ def measure(job):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--runs", default="results/generalization")
+    p.add_argument("--steps", type=int, default=config.MAX_STEPS, help="episode length; match generalize.py")
     args = p.parse_args()
 
     jobs = []
@@ -45,8 +46,8 @@ def main():
         for train_red in REDS:
             runs = sorted(glob.glob(os.path.join(args.runs, f"{train_red}_seed_*")))
             assert runs, f"no {train_red} runs in {args.runs}; run generalize.py first"
-            jobs += [(f"Q ({train_red})", run, red) for run in runs]
-        jobs += [(name, None, red) for name in ("Random", "Sleep", "RestoreOnly")]
+            jobs += [(f"Q ({train_red})", run, red, args.steps) for run in runs]
+        jobs += [(name, None, red, args.steps) for name in ("Random", "Sleep", "RestoreOnly")]
     with ProcessPoolExecutor() as pool:
         results = list(pool.map(measure, jobs))
 

@@ -40,8 +40,8 @@ class CountUnvisited:
         return self.policy.select_action(state)
 
 
-def evaluate_policy(policy, red):
-    env = AbstractDefenderEnv(red=red, max_steps=config.MAX_STEPS, seed=config.EVAL_SEED)
+def evaluate_policy(policy, red, steps=config.MAX_STEPS):
+    env = AbstractDefenderEnv(red=red, max_steps=steps, seed=config.EVAL_SEED)
     res = [run_episode(env, policy) for _ in range(config.EVAL_EPISODES)]
     return (float(np.mean([r["return"] for r in res])),
             float(np.mean([r["opserver_lost"] for r in res])))
@@ -51,13 +51,13 @@ def run_seed(job):
     train_red, seed, args = job
     with contextlib.redirect_stdout(io.StringIO()):
         agent = train(train_args([
-            "--red", train_red, "--seed", str(seed), "--episodes", str(args.episodes),
+            "--red", train_red, "--seed", str(seed), "--episodes", str(args.episodes), "--steps", str(args.steps),
             "--alpha", str(args.alpha), "--eps-end", str(args.eps_end),
             "--out", os.path.join(args.out, f"{train_red}_seed_{seed}")]))
     rows = []
     for eval_red in REDS:
         policy = CountUnvisited(agent)
-        ret, lost = evaluate_policy(policy, eval_red)
+        ret, lost = evaluate_policy(policy, eval_red, args.steps)
         rows.append((f"Q ({train_red})", seed, eval_red, ret, lost, policy.unvisited / policy.steps))
     return rows
 
@@ -66,6 +66,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--seeds", type=int, default=10)
     p.add_argument("--episodes", type=int, default=config.TRAIN_EPISODES)
+    p.add_argument("--steps", type=int, default=config.MAX_STEPS, help="episode length (train and eval)")
     p.add_argument("--alpha", type=float, default=config.ALPHA)
     p.add_argument("--eps-end", type=float, default=config.EPS_END)
     p.add_argument("--out", default="results/generalization")
@@ -78,7 +79,7 @@ def main():
                 for row in result]
     for eval_red in REDS:
         for base in (RandomAgent(seed=config.EVAL_SEED), SleepAgent(), RestoreOnlyAgent()):
-            rows.append((base.name, "", eval_red, *evaluate_policy(base, eval_red), ""))
+            rows.append((base.name, "", eval_red, *evaluate_policy(base, eval_red, args.steps), ""))
 
     with open(os.path.join(args.out, "generalization.csv"), "w", newline="") as f:
         w = csv.writer(f)
