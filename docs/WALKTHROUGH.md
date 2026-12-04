@@ -67,3 +67,52 @@ agent.end_episode()                                     # decay epsilon
 - **`policy.csv`**: if `state_visits` = 0, that row means nothing. A small `gap` means the agent hardly prefers its choice.
 - **`eval_results.csv`**: one row per agent per episode. Use it for box plots and spread.
 - **`action_distribution.csv`**: answers "did it just spam one action?"
+
+## Final experiments
+
+> The scripts, data and `docs/ANALYSIS.md` named in this section are on the `final-experiments`
+> branch. They are not on `main` until that branch is merged.
+
+None of these change the agent, the 18 states or the 11 actions. They call the same
+`train` and `run_episode` functions many times.
+
+| Script | Question it answers | Output (in `results/`) |
+|---|---|---|
+| `scripts/multiseed.py` | Does the checkpoint result hold across 10 training seeds? | `multiseed_bline/` |
+| `scripts/tune.py` | Which α, final ε and episode count are reliable? (24 settings, about 55 min on 28 threads) | `tuning/` |
+| `scripts/generalize.py` | Does a policy trained on one attacker work on the other? | `generalization/` |
+| `scripts/metrics.py` | What did defence cost, and what did red still hold? (run after `generalize.py`) | `generalization/metrics.csv` |
+
+The committed copies of the result tables are in `results/sample_final/`.
+
+**Seeds.** Training uses 0–9. Tuning is scored on 200. Final results are scored on 100, so the
+tuned settings were not chosen using the numbers we report.
+
+## Questions you should be able to answer
+
+**Why tabular Q-learning?** 18 × 11 = 198 values is small enough to learn quickly and to read by hand.
+
+**What does "off-policy" mean here?** The agent behaves ε-greedily, but its target uses
+`max Q(s', ·)`, the value of the greedy policy.
+
+**Why bootstrap on the last step?** Step 30 is a time limit, not an end state (DECISIONS D8).
+
+**Why did 500 episodes sometimes fail?** One of 10 seeds scored −204. The gaps between Q-values
+were tiny (at most 0.08), so noise could decide the greedy action.
+
+**What were the tuned settings?** α = 0.05, final ε = 0.05, 5000 episodes. `config.py` still holds
+the checkpoint defaults, so pass these as flags.
+
+**Why does the B_line agent fail against Meander?** Meander flags 2+ User hosts, which B_line
+training never produced. Those rows are all zeros, so the agent picks action 0, Sleep.
+45% of its evaluation steps were in never-visited states. We have not run an experiment that
+isolates this as the only cause.
+
+**Is the Q-agent better than RestoreOnly?** By return, on the attacker it trained on: −13.3 against
+−15.9, with fewer restores. By containment, no: red holds about 2.1 hosts at the end against 1.1.
+
+**Why is that not a contradiction?** Restore costs −1 each time, while a rooted User host costs only
+−0.1 per step. Tolerating a User foothold can be cheaper than removing it.
+
+**What is one weakness of the abstraction?** It counts flagged hosts but not which host or how badly
+it is compromised, so different network situations can look identical to the agent.
