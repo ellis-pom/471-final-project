@@ -1,0 +1,14 @@
+agent,mean_return,opserver_lost_rate
+Q seed 0,-61.47,0.08
+Q seed 1,-44.33,0.18
+Q seed 2,-17.27,0.0
+Q seed 3,-15.76,0.0
+Q seed 4,-203.96,0.92
+Q seed 5,-27.17,0.0
+Q seed 6,-15.73,0.0
+Q seed 7,-15.76,0.0
+Q seed 8,-15.76,0.0
+Q seed 9,-15.79,0.0
+Random,-59.31,0.64
+Sleep,-217.12,1.0
+RestoreOnly,-15.94,0.0

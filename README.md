@@ -74,7 +74,7 @@ python -m cyberq.inspect_policy --qtable results/sample_bline_s0/qtable.npy
 # teaser: the B_line-trained agent against the attacker it never saw
 python -m cyberq.evaluate --qtable results/sample_bline_s0/qtable.npy --red meander --seed 100 --out results/sample_bline_s0/eval_vs_meander
 
-# tests (22 tests, about 1 s; `-m "not slow"` skips the 3 that run the real simulator)
+# tests (28 tests, about 30 s; `-m "not slow"` skips the 6 that run the real simulator)
 python -m pytest -v
 ```
 
@@ -99,7 +99,7 @@ See [PROGRESS.md](PROGRESS.md) for what these numbers mean.
 
 ## Correctness checks (what each test proves)
 
-`python -m pytest -v` runs 22 tests (**22 passed** at the `checkpoint` tag, about 1 s). Each test's docstring
+`python -m pytest -v` runs 28 tests (22 at the `checkpoint` tag; **28 passed** on `final-experiments`). Each test's docstring
 states the property it checks. Summary:
 
 | # | Test (file) | What it checks | Expected behavior | Result |
@@ -120,9 +120,33 @@ states the property it checks. Summary:
 | 14 | Real simulator (`test_integration.py`, `slow`) | Wrapper + CybORG work end to end | 2 episodes run without crashing; states stay 0–17, actions 0–10 accepted, episode ends at exactly `max_steps`, rewards ≤ 0 | Pass |
 | 15 | Reproducibility (`test_integration.py`, `slow`) | Same seed gives the same run | Same seed + same actions → identical rewards and states | Pass |
 | 16 | Evaluation doesn't learn (`test_integration.py`, `slow`) | Separate evaluation episodes use the frozen policy | Greedy episodes against the real simulator leave the Q-table and visit counts unchanged | Pass |
+| 17 | Seed separation (`test_experiments.py`) | Tuning never sees the reporting seed | Tuning seed 200 ≠ reporting seed 100, and both are outside training seeds 0–9 | Pass |
+| 18 | Unvisited-state counter (`test_experiments.py`) | The "unvisited share" metric | Counts a step only in a never-updated state, and leaves the greedy action unchanged | Pass |
+| 19 | Untrained agent = Sleep (`test_experiments.py`, `slow`) | `metrics.py` evaluates Q-tables and baselines identically | An all-zero Q-table reproduces the Sleep baseline's metrics exactly | Pass |
+| 20 | Tuning reproducibility (`test_experiments.py`, `slow`) | `tuning.csv` can be regenerated | The same tuning job twice gives the same score | Pass |
+| 21 | Generalisation rows (`test_experiments.py`, `slow`) | `generalize.py` output is well formed | Evaluated against both attackers; returns ≤ 0, rates in [0, 1]; `--steps` reaches training | Pass |
+| 22 | Sleep is the fallback action (`test_experiments.py`) | Baseline definition | SleepAgent picks action 0, the action an unvisited Q-row defaults to | Pass |
 
 Tests 1, 6 and 16 are the core evidence for the checkpoint: the update rule is mathematically right, the agent
 converges to a known optimum when one exists, and evaluation runs the learned policy without exploring or learning.
+
+## Final experiments
+
+Tuned results, generalisation to Meander and operational metrics: [docs/ANALYSIS.md](docs/ANALYSIS.md).
+Final report source: `docs/report/report.tex`. Committed result tables: `results/sample_final/`.
+
+```bash
+python scripts/multiseed.py                       # 10 seeds at checkpoint settings (~1 min)
+python scripts/tune.py                            # 24 settings x 10 seeds (~55 min on 28 threads)
+for n in 30 50 100; do                            # tuned settings, both attackers, 3 episode lengths
+  python scripts/generalize.py --episodes 5000 --alpha 0.05 --eps-end 0.05 --steps $n --out results/generalization_${n}steps
+  python scripts/metrics.py --runs results/generalization_${n}steps --steps $n
+done
+```
+
+**Fresh-clone check (2026-12-04).** Cloned `final-experiments` from GitHub, followed only the Setup
+steps above, and reran: all tests pass, the retrained sample Q-table is byte-identical to the
+committed one, and the evaluation and multi-seed numbers match exactly.
 
 ## Repository layout
 

@@ -1,0 +1,11 @@
+agent,eval_red,return,restores,red_hosts_end,red_privileged_end,opserver_lost
+Q (bline),bline,-25.719,11.586,2.118,1.738,0.0
+Q (meander),bline,-29.69,21.53,2.742,1.918,0.004
+Random,bline,-103.772,13.54,2.46,2.32,0.62
+Sleep,bline,-479.122,0.0,5.0,5.0,1.0
+RestoreOnly,bline,-26.584,24.7,1.18,1.18,0.0
+Q (bline),meander,-222.273,3.114,7.032,7.006,0.822
+Q (meander),meander,-26.72,19.752,2.758,2.458,0.008
+Random,meander,-90.228,13.54,4.84,4.66,0.46
+Sleep,meander,-273.686,0.0,8.24,8.24,0.96
+RestoreOnly,meander,-28.238,26.6,1.34,1.28,0.0

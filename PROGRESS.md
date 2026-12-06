@@ -33,3 +33,11 @@ The work was split evenly among the three of us, with each member owning a diffe
 - **Ellis Pomales III:** set up the repository and environment, and built the implementation (wrapper, Q-learning agent, baselines, CLIs, tests, docs) with the help of an AI coding assistant (Claude Code), which the course allows.
 - **William Kim:** researched the project area and identified instructors we could contact for additional help.
 - **Brendan Gibbons:** cross-checked alternative project ideas, and reviewed our work against the checkpoint rubric.
+
+---
+
+# Final-phase update
+Results and discussion are in [docs/ANALYSIS.md](docs/ANALYSIS.md). The sections above describe the checkpoint.
+
+- **Done:** multi-seed runs, hyperparameter tuning, B_line/Meander generalisation study, operational metrics, written analysis.
+- **Who directed each step** (implementation by Claude Code): Ellis Pomales III, multi-seed runs; William Kim, tuning and final analysis; Brendan Gibbons, generalisation study and operational metrics.
